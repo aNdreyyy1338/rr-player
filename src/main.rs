@@ -152,6 +152,13 @@ impl Shell {
             use winit::platform::windows::WindowAttributesExtWindows;
             attrs = attrs.with_taskbar_icon(icon);
         }
+        // Wayland ignores window icons: the desktop finds the icon through the app id,
+        // which must match the name of rr-player.desktop in ~/.local/share/applications.
+        #[cfg(all(unix, not(target_vendor = "apple")))]
+        {
+            use winit::platform::wayland::WindowAttributesExtWayland;
+            attrs = attrs.with_name("rr-player", "rr-player");
+        }
         // Restore the last position, but only if its title bar is on a connected monitor.
         if let Some(g) = geometry {
             let on_screen = event_loop.available_monitors().any(|m| {

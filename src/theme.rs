@@ -34,35 +34,19 @@ pub fn regular(size: f32) -> FontId {
     FontId::new(size, FontFamily::Proportional)
 }
 
-/// Uses the Windows system font (Segoe UI) – full Latin + Cyrillic coverage
-/// without bundling font files into the binary.
+/// Uses the system UI font – full Latin + Cyrillic coverage without bundling
+/// font files into the binary: Segoe UI on Windows, fontconfig's sans-serif elsewhere.
 pub fn install_fonts(ctx: &egui::Context) {
-    let dir = std::env::var_os("WINDIR")
-        .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| "C:\\Windows".into())
-        .join("Fonts");
-    let read = |names: &[&str]| {
-        names
-            .iter()
-            .find_map(|n| std::fs::read(dir.join(n)).ok())
-    };
-
-    let regular = read(&["segoeui.ttf", "arial.ttf", "tahoma.ttf"]);
-    let bold = read(&["seguisb.ttf", "segoeuib.ttf", "arialbd.ttf"]);
-
-    let Some(regular) = regular else {
+    let Some(regular) = system_font(false) else {
         return; // keep egui defaults (none) – text would be invisible, so bail out early
     };
+    let bold = system_font(true);
 
     let mut fonts = FontDefinitions::empty();
-    fonts
-        .font_data
-        .insert("ui".into(), Arc::new(FontData::from_owned(regular)));
+    fonts.font_data.insert("ui".into(), Arc::new(regular));
     let mut bold_family = vec![];
     if let Some(bold) = bold {
-        fonts
-            .font_data
-            .insert("ui-bold".into(), Arc::new(FontData::from_owned(bold)));
+        fonts.font_data.insert("ui-bold".into(), Arc::new(bold));
         bold_family.push("ui-bold".to_string());
     }
     bold_family.push("ui".to_string());
@@ -77,6 +61,75 @@ pub fn install_fonts(ctx: &egui::Context) {
         .families
         .insert(FontFamily::Name(SEMIBOLD.into()), bold_family);
     ctx.set_fonts(fonts);
+}
+
+#[cfg(windows)]
+fn system_font(bold: bool) -> Option<FontData> {
+    let dir = std::env::var_os("WINDIR")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| "C:\\Windows".into())
+        .join("Fonts");
+    let names: &[&str] = if bold {
+        &["seguisb.ttf", "segoeuib.ttf", "arialbd.ttf"]
+    } else {
+        &["segoeui.ttf", "arial.ttf", "tahoma.ttf"]
+    };
+    names
+        .iter()
+        .find_map(|n| std::fs::read(dir.join(n)).ok())
+        .map(FontData::from_owned)
+}
+
+/// Asks fontconfig for the user's sans-serif font (with Cyrillic), then falls
+/// back to the usual Noto Sans / DejaVu Sans locations.
+#[cfg(not(windows))]
+fn system_font(bold: bool) -> Option<FontData> {
+    let pattern = if bold {
+        "sans-serif:weight=semibold:lang=ru"
+    } else {
+        "sans-serif:lang=ru"
+    };
+    let from_fontconfig = || {
+        let out = std::process::Command::new("fc-match")
+            .args(["-f", "%{file}\n%{index}", pattern])
+            .output()
+            .ok()
+            .filter(|o| o.status.success())?;
+        let out = String::from_utf8(out.stdout).ok()?;
+        let (file, index) = out.split_once('\n')?;
+        // Only formats egui can parse (fontconfig may also know Type 1 or bitmap fonts).
+        let ext = std::path::Path::new(file).extension()?.to_str()?.to_ascii_lowercase();
+        if !matches!(ext.as_str(), "ttf" | "otf" | "ttc" | "otc") {
+            return None;
+        }
+        let data = std::fs::read(file).ok()?;
+        Some(FontData::from_blob(Arc::new(data), index.trim().parse().unwrap_or(0)))
+    };
+
+    let fallback: &[&str] = if bold {
+        &[
+            "/usr/share/fonts/truetype/noto/NotoSans-SemiBold.ttf",
+            "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf",
+            "/usr/share/fonts/noto/NotoSans-Bold.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+            "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf",
+            "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans-Bold.ttf",
+        ]
+    } else {
+        &[
+            "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+            "/usr/share/fonts/noto/NotoSans-Regular.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "/usr/share/fonts/TTF/DejaVuSans.ttf",
+            "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf",
+        ]
+    };
+    from_fontconfig().or_else(|| {
+        fallback
+            .iter()
+            .find_map(|p| std::fs::read(p).ok())
+            .map(FontData::from_owned)
+    })
 }
 
 pub fn apply_style(ctx: &egui::Context) {
@@ -315,5 +368,23 @@ pub fn eq_bars(p: &Painter, center: Pos2, color: Color32) {
         let x = center.x - 5.0 + i as f32 * 5.0;
         let r = Rect::from_min_max(pos2(x - 1.5, center.y + 6.0 - h), pos2(x + 1.5, center.y + 6.0));
         p.rect_filled(r, CornerRadius::same(1), color);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Without a system font egui has no glyphs at all and every character becomes a box.
+    #[test]
+    fn system_font_covers_latin_and_cyrillic() {
+        let ctx = egui::Context::default();
+        install_fonts(&ctx);
+        // Fonts apply on the next pass; its texture upload is not needed here.
+        ctx.run_ui(egui::RawInput::default(), |_| {}).textures_delta.clear();
+        let text = "Radio Record – Größe Ü Радио Рекорд ЁЖЩЯ";
+        for font in [regular(14.0), semibold(14.0)] {
+            assert!(ctx.fonts_mut(|f| f.has_glyphs(&font, text)), "missing glyphs in {font:?}");
+        }
     }
 }
