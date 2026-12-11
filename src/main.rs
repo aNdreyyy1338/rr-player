@@ -403,6 +403,15 @@ impl ApplicationHandler<UserEvent> for Shell {
         }
     }
 
+    fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
+        // Everything tied to the window must go while the display connection is
+        // still open: `run_app` closes it on return, and on Wayland the clipboard
+        // thread (smithay-clipboard inside egui-winit) and the softbuffer surface
+        // would otherwise destroy their objects on a dead connection (SIGSEGV).
+        self.tray = None;
+        self.gui = None;
+    }
+
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         if let Some(when) = self.next_repaint {
             let when = when.max(self.last_frame + FRAME_INTERVAL);
