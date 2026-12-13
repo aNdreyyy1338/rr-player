@@ -118,7 +118,10 @@ cargo test --release                            # renderer correctness
 cargo test --release -- --ignored --nocapture   # live tests (network, audio) and benchmarks
 ```
 
-## License note
+## License
+
+RR Player is released under the [MIT License](LICENSE). The license covers the code; the
+Radio Record name and logo (`assets/icon.png`) belong to Radio Record and are not part of it.
 
 HE-AAC is decoded with the Fraunhofer FDK AAC library (via the `fdk-aac` crate), which comes
 with its own license. That is fine for personal use; check the FDK license before

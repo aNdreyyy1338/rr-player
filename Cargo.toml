@@ -3,6 +3,7 @@ name = "rr-player"
 version = "0.1.0"
 edition = "2024"
 description = "Lightweight dark player for Radio Record streams"
+license = "MIT"
 
 [dependencies]
 cpal = "0.18.2"
