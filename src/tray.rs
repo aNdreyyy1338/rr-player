@@ -212,9 +212,9 @@ mod imp {
                 if menu.is_null() {
                     return;
                 }
-                let show = wide("Fenster &anzeigen");
-                let play = wide(if self.playing.get() { "&Stopp" } else { "&Abspielen" });
-                let quit = wide("&Beenden");
+                let show = wide("&Show window");
+                let play = wide(if self.playing.get() { "S&top" } else { "&Play" });
+                let quit = wide("&Quit");
                 AppendMenuW(menu, MF_STRING, CMD_SHOW, show.as_ptr());
                 AppendMenuW(menu, MF_STRING, CMD_PLAY, play.as_ptr());
                 AppendMenuW(menu, MF_SEPARATOR, 0, null());

@@ -228,7 +228,7 @@ fn fetch_catalog(agent: &ureq::Agent) -> Result<Catalog, String> {
     let json = get_text(agent, STATIONS_URL)?;
     let catalog = parse_catalog(&json)?;
     if catalog.stations.is_empty() {
-        return Err("Leere Senderliste".into());
+        return Err("Empty station list".into());
     }
     let path = catalog_cache_path();
     let tmp = path.with_extension("tmp");

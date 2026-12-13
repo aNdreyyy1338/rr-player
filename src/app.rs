@@ -439,8 +439,8 @@ impl App {
             }
             None => (
                 "RADIO RECORD".to_owned(),
-                "Kein Sender gewählt".to_owned(),
-                "Wähle unten einen Sender aus".to_owned(),
+                "No station selected".to_owned(),
+                "Pick a station below".to_owned(),
             ),
         };
 
@@ -476,7 +476,7 @@ impl App {
         }
         let resp = resp
             .on_hover_cursor(egui::CursorIcon::PointingHand)
-            .on_hover_text(if state.is_active() { "Stopp (Leertaste)" } else { "Abspielen (Leertaste)" });
+            .on_hover_text(if state.is_active() { "Stop (Space)" } else { "Play (Space)" });
         if resp.clicked() {
             self.toggle_playback();
         }
@@ -488,7 +488,7 @@ impl App {
         theme::speaker_icon(ui.painter(), srect, self.settings.volume, self.settings.muted, color);
         let sresp = sresp
             .on_hover_cursor(egui::CursorIcon::PointingHand)
-            .on_hover_text(if self.settings.muted { "Ton an" } else { "Stumm" });
+            .on_hover_text(if self.settings.muted { "Unmute" } else { "Mute" });
         if sresp.clicked() {
             self.settings.muted = !self.settings.muted;
             self.apply_volume();
@@ -526,15 +526,15 @@ impl App {
         let knob = pos2(filled.right(), track.center().y);
         painter.circle_filled(knob, if active { 7.0 } else { 5.5 }, TEXT);
 
-        resp.on_hover_text(format!("Lautstärke {:.0} %", v * 100.0));
+        resp.on_hover_text(format!("Volume {:.0}%", v * 100.0));
     }
 
     fn state_label(&self, ui: &mut Ui, state: State) {
         let (text, color) = match state {
             State::Playing => ("LIVE", ACCENT),
-            State::Connecting => ("Verbinde …", MUTED),
-            State::Buffering => ("Puffern …", MUTED),
-            State::Reconnecting => ("Neuverbindung …", DANGER),
+            State::Connecting => ("Connecting …", MUTED),
+            State::Buffering => ("Buffering …", MUTED),
+            State::Reconnecting => ("Reconnecting …", DANGER),
             State::Stopped => ("", MUTED),
         };
         let error = self.player.error();
@@ -575,7 +575,7 @@ impl App {
                         .id(self.search_id)
                         .frame(Frame::NONE)
                         .font(theme::regular(14.0))
-                        .hint_text(RichText::new("Sender oder Titel suchen").color(DIM))
+                        .hint_text(RichText::new("Search stations or tracks").color(DIM))
                         .desired_width(ui.available_width() - clear_w);
                     ui.add(edit);
                     if !self.search.is_empty() {
@@ -615,14 +615,14 @@ impl App {
         let out = area.show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 6.0;
-                if chip(ui, "Alle", self.filter == Filter::All) {
+                if chip(ui, "All", self.filter == Filter::All) {
                     self.filter = Filter::All;
                 }
                 let fav_count = self.settings.favorites.len();
                 let fav_label = if fav_count > 0 {
-                    format!("Favoriten  {fav_count}")
+                    format!("Favorites  {fav_count}")
                 } else {
-                    "Favoriten".to_owned()
+                    "Favorites".to_owned()
                 };
                 if chip(ui, &fav_label, self.filter == Filter::Favorites) {
                     self.filter = if self.filter == Filter::Favorites { Filter::All } else { Filter::Favorites };
@@ -654,13 +654,13 @@ impl App {
         if rows.is_empty() {
             let msg = if self.catalog.stations.is_empty() {
                 match &self.catalog_error {
-                    Some(_) => "Senderliste konnte nicht geladen werden.\nNeuer Versuch läuft automatisch …",
-                    None => "Senderliste wird geladen …",
+                    Some(_) => "Couldn't load the station list.\nRetrying automatically …",
+                    None => "Loading stations …",
                 }
             } else if self.filter == Filter::Favorites && self.search.is_empty() {
-                "Noch keine Favoriten.\nTippe auf den Stern neben einem Sender."
+                "No favorites yet.\nClick the star next to a station."
             } else {
-                "Keine Treffer."
+                "No matches."
             };
             ui.add_space(40.0);
             ui.vertical_centered(|ui| {
@@ -770,7 +770,7 @@ impl App {
 
         if star_resp
             .on_hover_cursor(egui::CursorIcon::PointingHand)
-            .on_hover_text(if fav { "Aus Favoriten entfernen" } else { "Zu Favoriten" })
+            .on_hover_text(if fav { "Remove from favorites" } else { "Add to favorites" })
             .clicked()
         {
             return Some(Action::ToggleFavorite(st.id));
@@ -788,16 +788,16 @@ impl App {
         ui.horizontal(|ui| {
             let n = self.catalog.stations.len();
             let left = if self.catalog_live {
-                format!("{n} Sender")
+                format!("{n} stations")
             } else if self.catalog_error.is_some() {
-                format!("{n} Sender · offline")
+                format!("{n} stations · offline")
             } else {
-                format!("{n} Sender · aktualisiere …")
+                format!("{n} stations · updating …")
             };
             ui.label(RichText::new(left).font(theme::regular(12.0)).color(DIM));
 
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let label = format!("Qualität  {}", self.settings.quality.label());
+                let label = format!("Quality  {}", self.settings.quality.label());
                 let galley = ui.painter().layout_no_wrap(label, theme::regular(12.0), MUTED);
                 let (rect, resp) = ui.allocate_exact_size(galley.size() + vec2(16.0, 8.0), Sense::click());
                 if resp.hovered() {
@@ -807,7 +807,7 @@ impl App {
                 ui.painter().galley(rect.center() - galley.size() / 2.0, galley, color);
                 let resp = resp
                     .on_hover_cursor(egui::CursorIcon::PointingHand)
-                    .on_hover_text("Stream-Qualität wechseln (AAC+ 32 / 64 / 96 kbps)");
+                    .on_hover_text("Change stream quality (AAC+ 32 / 64 / 96 kbps)");
                 if resp.clicked() {
                     self.settings.quality = self.settings.quality.next();
                     if self.player.state().is_active()

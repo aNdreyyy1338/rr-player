@@ -221,7 +221,7 @@ impl Output {
         let host = cpal::default_host();
         let device = host
             .default_output_device()
-            .ok_or_else(|| "Kein Audioausgabegerät gefunden".to_string())?;
+            .ok_or_else(|| "No audio output device found".to_string())?;
         let device_id = device.id().ok();
         let config = cpal::StreamConfig {
             channels: 2,
@@ -279,8 +279,8 @@ impl Output {
                 },
                 None,
             )
-            .map_err(|e| format!("Audioausgabe: {e}"))?;
-        stream.play().map_err(|e| format!("Audioausgabe: {e}"))?;
+            .map_err(|e| format!("Audio output: {e}"))?;
+        stream.play().map_err(|e| format!("Audio output: {e}"))?;
 
         Ok(Self {
             _stream: stream,
@@ -324,7 +324,7 @@ fn session(url: String, generation: u64, stop: Arc<AtomicBool>, shared: Arc<Shar
         let result = agent
             .get(&url)
             .call()
-            .map_err(|e| format!("Verbindung fehlgeschlagen: {e}"))
+            .map_err(|e| format!("Connection failed: {e}"))
             .and_then(|resp| {
                 let mut reader = resp.into_body().into_reader();
                 pump(&mut reader, generation, &stop, &shared, &ctx, &mut output, &mut failures)
@@ -374,9 +374,9 @@ fn pump(
         }
         let n = reader
             .read(&mut input)
-            .map_err(|e| format!("Verbindung unterbrochen: {e}"))?;
+            .map_err(|e| format!("Connection lost: {e}"))?;
         if n == 0 {
-            return Err("Stream wurde vom Server beendet".into());
+            return Err("Stream ended by the server".into());
         }
 
         let mut offset = 0;
@@ -389,7 +389,7 @@ fn pump(
             if used == 0 {
                 stuck += 1;
                 if stuck > 4 {
-                    return Err("Decoder blockiert".into());
+                    return Err("Decoder stuck".into());
                 }
             } else {
                 stuck = 0;
@@ -460,7 +460,7 @@ fn pump(
                     Err(e) => {
                         bad_frames += 1;
                         if bad_frames > 200 {
-                            return Err(format!("Dekodierfehler: {e}"));
+                            return Err(format!("Decoding error: {e}"));
                         }
                     }
                 }
