@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=RR Player
+GenericName=Radio Player
+Comment=Lightweight dark player for Radio Record streams
+Exec=rr-player
+Icon=rr-player
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=radio;record;stream;music;
+StartupWMClass=rr-player
