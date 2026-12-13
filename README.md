@@ -1,92 +1,126 @@
+<img src="assets/icon.png" width="96" alt="RR Player icon">
+
 # RR Player
 
-Ein schlanker, dunkler Desktop-Player für die Streams von [Radio Record](https://www.radiorecord.ru/).
+A lightweight, dark desktop player for [Radio Record](https://www.radiorecord.ru/) streams,
+for Windows and Linux (X11 and Wayland).
 
-- Alle Sender mit Original-Logos, automatisch aktuell gehalten über die Radio-Record-API
-- „Jetzt läuft“ für jeden Sender in der Liste, dazu das Cover des aktuellen Titels
-- Suche über Sender, Interpret und Titel; Filter nach Genre oder Favoriten
-- Drei Stream-Qualitäten (AAC+ 32 / 64 / 96 kbps), automatische Neuverbindung bei Abbrüchen
-- Tray-Icon: Minimieren legt den Player in den Infobereich, der Tooltip zeigt den aktuellen Titel
-- Merkt sich Lautstärke, Favoriten, letzten Sender (spielt beim Start weiter) und Fensterposition
+- All stations with their original logos, kept up to date automatically via the Radio Record API
+- "Now playing" for every station in the list, plus the cover art of the current track
+- Search across stations, artists and titles; filter by genre or favorites
+- Three stream qualities (AAC+ 32 / 64 / 96 kbps), automatic reconnect when the stream drops
+- Tray icon (Windows): minimizing sends the player to the notification area, the tooltip shows the current track
+- Remembers volume, favorites, the last station (resumes playback on start) and the window position
 
-## Ressourcenverbrauch
+## Resource usage
 
-Gemessen unter Windows 11 (Release-Build, während der Wiedergabe):
+Measured with a release build during playback:
 
-| | |
-|---|---|
-| RAM (privat) | ~16 MB |
-| CPU im Leerlauf / minimiert | ~1–1,5 % eines Kerns (Dekodierung + Audio) |
-| Programmdatei | ~6,4 MB, keine Runtime oder DLLs nötig |
+| | Windows 11 | Linux (Ubuntu 26.04, KDE Plasma 6, Wayland) |
+|---|---|---|
+| RAM (private) | ~16 MB | ~24–29 MB |
+| CPU (decoding + audio) | ~1–1.5 % of one core, idle or minimized | ~5 % of one core, window open |
+| Executable | ~6.4 MB, no runtime or DLLs needed | ~9.4 MB |
 
-Die Oberfläche nutzt keine GPU: Ein leeres OpenGL-Fenster brauchte auf dem Testrechner
-allein durch den Grafiktreiber schon ~94 MB RAM. Stattdessen zeichnet ein kleiner
-CPU-Rasterizer (`src/render.rs`) in einen GDI-Framebuffer und nur dann, wenn sich
-tatsächlich etwas geändert hat.
+On Linux, the resident size including shared libraries (RSS) was ~34–40 MB.
 
-## Bauen
+The UI does not use the GPU: on the test machine an empty OpenGL window alone took ~94 MB of
+RAM, just for the graphics driver. Instead, a small CPU rasterizer (`src/render.rs`) draws into
+a plain framebuffer (GDI on Windows, shared memory on X11/Wayland), and only when something has
+actually changed.
 
-Voraussetzungen: Rust (stable) und die MSVC-Build-Tools (für den mitgelieferten fdk-aac-Decoder).
+## Building
+
+Requires Rust (stable).
+
+**Windows:** the MSVC build tools (for the bundled fdk-aac decoder).
 
 ```sh
 cargo build --release
 # -> target/release/rr-player.exe
 ```
 
-## Bedienung
+**Linux:** a C/C++ compiler (for fdk-aac), pkg-config and the ALSA headers. On Debian/Ubuntu:
 
-| Taste | Aktion |
+```sh
+sudo apt install build-essential pkg-config libasound2-dev
+cargo build --release
+# -> target/release/rr-player
+```
+
+The X11 and Wayland libraries are loaded at runtime, so no extra development packages are
+needed for them. The UI uses the system's sans-serif font as reported by fontconfig (with
+Cyrillic support), falling back to Noto Sans or DejaVu Sans.
+
+To install it for your user, with its icon and a launcher entry:
+
+```sh
+install -Dm755 target/release/rr-player ~/.local/bin/rr-player
+install -Dm644 assets/icon.png ~/.local/share/icons/hicolor/256x256/apps/rr-player.png
+install -Dm644 assets/rr-player.desktop ~/.local/share/applications/rr-player.desktop
+```
+
+Wayland ignores window icons: the desktop finds the icon through the app id `rr-player`,
+which matches `rr-player.desktop`. Without that file the window shows a generic icon.
+The entry starts `rr-player` from your `PATH`; if `~/.local/bin` is not on it, put the
+full path into its `Exec=` line.
+
+## Controls
+
+| Key | Action |
 |---|---|
-| `Leertaste` | Abspielen / Stopp |
-| `Strg+F` | Suche |
-| `Esc` | Suche leeren |
-| Mausrad über Lautstärke | Lautstärke ändern |
-| Klick auf Stern | Favorit an/aus |
+| `Space` | Play / stop |
+| `Ctrl+F` | Search |
+| `Esc` | Clear search |
+| Mouse wheel over the volume control | Change volume |
+| Click on the star | Toggle favorite |
 
-Im Infobereich der Taskleiste (Icon orange = spielt, grau = gestoppt):
+In the Windows notification area (icon orange = playing, grey = stopped):
 
-| Maus | Aktion |
+| Mouse | Action |
 |---|---|
-| Linksklick | Fenster anzeigen bzw. wieder in den Tray legen |
-| Mittelklick | Abspielen / Stopp |
-| Rechtsklick | Menü: Fenster anzeigen, Abspielen/Stopp, Beenden |
+| Left click | Show the window, or send it back to the tray |
+| Middle click | Play / stop |
+| Right click | Menu: show window, play/stop, quit |
 
-Minimieren legt das Fenster in den Tray (kein Taskleisten-Button); das Schließen-Kreuz beendet
-den Player wie bisher.
+On Windows, minimizing sends the window to the tray (no taskbar button); the close button quits
+the player. On Linux there is no tray icon, and minimizing works as usual.
 
-## Daten
+## Data
 
-| Was | Wo |
+| What | Windows | Linux |
+|---|---|---|
+| Settings, cached station list | `%APPDATA%\rr-player\` | `$XDG_CONFIG_HOME/rr-player/` (usually `~/.config/rr-player/`) |
+| Logo cache | `%LOCALAPPDATA%\rr-player\logos\` | `logos/` in the same folder |
+
+The station list is reloaded on start and every 6 hours, "now playing" every 15 seconds
+(paused while the window is minimized and nothing is playing). Changed logos are detected by
+their URL and downloaded again; old cache files are removed.
+
+## Architecture
+
+| Module | Responsibility |
 |---|---|
-| Einstellungen, zwischengespeicherte Senderliste | `%APPDATA%\rr-player\` |
-| Logo-Cache | `%LOCALAPPDATA%\rr-player\logos\` |
-
-Die Senderliste wird beim Start und alle 6 Stunden neu geladen, „Jetzt läuft“ alle
-15 Sekunden (pausiert, wenn das Fenster minimiert ist und nichts spielt). Geänderte
-Logos werden an ihrer URL erkannt und neu geladen, alte Cache-Dateien entfernt.
-
-## Aufbau
-
-| Modul | Aufgabe |
-|---|---|
-| `main.rs` | Fenster (winit), Event-Loop, Frame-Pacing, Neuzeichnen nur bei Änderungen |
-| `render.rs` | CPU-Rasterizer für egui-Meshes (Kantenglättung, Texturen, Mipmaps) |
-| `app.rs` | Oberfläche (egui) |
-| `audio.rs` | HTTP-Stream → ADTS/HE-AAC-Decoder (fdk-aac) → Ringpuffer → WASAPI (cpal) |
-| `api.rs` | Radio-Record-API, Cache der Senderliste, Hintergrunddienst |
-| `images.rs` | Logo-/Cover-Loader mit Festplatten-Cache |
-| `theme.rs` | Farben, Schriften (Segoe UI aus dem System), Icons |
-| `tray.rs` | Tray-Icon und Kontextmenü (direkt über Win32, ohne zusätzliches Crate) |
+| `main.rs` | Window (winit), event loop, frame pacing, redraws only when something changed |
+| `render.rs` | CPU rasterizer for egui meshes (anti-aliasing, textures, mipmaps) |
+| `app.rs` | User interface (egui) |
+| `audio.rs` | HTTP stream → ADTS/HE-AAC decoder (fdk-aac) → ring buffer → cpal (WASAPI on Windows, ALSA on Linux) |
+| `api.rs` | Radio Record API, station list cache, background service |
+| `images.rs` | Logo and cover loader with disk cache |
+| `theme.rs` | Colors, fonts (Segoe UI on Windows, fontconfig on Linux), icons; the app icon comes from `assets/icon.png` |
+| `tray.rs` | Tray icon and context menu (plain Win32, no extra crate; Windows only) |
 
 ## Tests
 
 ```sh
-cargo test --release                            # Korrektheit des Renderers
-cargo test --release -- --ignored --nocapture   # Live-Tests (Netzwerk, Audio) und Benchmarks
+cargo test --release                            # renderer correctness
+cargo test --release -- --ignored --nocapture   # live tests (network, audio) and benchmarks
 ```
 
-## Lizenzhinweis
+## License note
 
-HE-AAC wird mit der Fraunhofer-FDK-AAC-Bibliothek dekodiert (über das Crate `fdk-aac`),
-die eine eigene Lizenz hat. Für den privaten Gebrauch ist das unproblematisch; vor einer
-Weitergabe die FDK-Lizenz prüfen.
+HE-AAC is decoded with the Fraunhofer FDK AAC library (via the `fdk-aac` crate), which comes
+with its own license. That is fine for personal use; check the FDK license before
+redistributing builds.
+
+RR Player is an unofficial client and is not affiliated with Radio Record.
