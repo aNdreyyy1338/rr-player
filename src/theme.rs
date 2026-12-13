@@ -190,62 +190,31 @@ pub fn apply_style(ctx: &egui::Context) {
     });
 }
 
-/// 64×64 app icon (RGBA, width, height): orange disc with a white play symbol.
+/// The round app logo (256×256 PNG): orange wings on a black disc.
+const LOGO_PNG: &[u8] = include_bytes!("../assets/icon.png");
+
+/// 64×64 app icon (RGBA, width, height).
 pub fn app_icon() -> (Vec<u8>, u32, u32) {
     const S: usize = 64;
     (icon_rgba(S, ACCENT), S as u32, S as u32)
 }
 
-/// The app icon as RGBA (`size`×`size`), drawn crisply at that size.
-pub fn icon_rgba(size: usize, disc: Color32) -> Vec<u8> {
-    const S: f32 = 64.0; // design grid
-    const SS: usize = 4; // supersampling
-    let k = size as f32 / S;
-    let mut rgba = vec![0u8; size * size * 4];
-    let c = size as f32 / 2.0;
-    let r_out = c - k;
-    // play triangle
-    let tri = [
-        pos2(c - 9.0 * k, c - 13.0 * k),
-        pos2(c - 9.0 * k, c + 13.0 * k),
-        pos2(c + 14.0 * k, c),
-    ];
-    let inside_tri = |p: Pos2| {
-        let sign = |a: Pos2, b: Pos2, q: Pos2| (q.x - b.x) * (a.y - b.y) - (a.x - b.x) * (q.y - b.y);
-        let d1 = sign(p, tri[0], tri[1]);
-        let d2 = sign(p, tri[1], tri[2]);
-        let d3 = sign(p, tri[2], tri[0]);
-        !((d1 < 0.0 || d2 < 0.0 || d3 < 0.0) && (d1 > 0.0 || d2 > 0.0 || d3 > 0.0))
+/// The app logo as RGBA (`size`×`size`) with its wings drawn in `wings`
+/// (the tray icon is orange while playing and grey while stopped).
+pub fn icon_rgba(size: usize, wings: Color32) -> Vec<u8> {
+    let Ok(logo) = image::load_from_memory_with_format(LOGO_PNG, image::ImageFormat::Png) else {
+        return vec![0; size * size * 4];
     };
-    for y in 0..size {
-        for x in 0..size {
-            let (mut cov, mut white) = (0u32, 0u32);
-            for sy in 0..SS {
-                for sx in 0..SS {
-                    let p = pos2(
-                        x as f32 + (sx as f32 + 0.5) / SS as f32,
-                        y as f32 + (sy as f32 + 0.5) / SS as f32,
-                    );
-                    if (p - pos2(c, c)).length() <= r_out {
-                        cov += 1;
-                        if inside_tri(p) {
-                            white += 1;
-                        }
-                    }
-                }
-            }
-            let n = (SS * SS) as f32;
-            let a = cov as f32 / n;
-            let w = if cov > 0 { white as f32 / cov as f32 } else { 0.0 };
-            let mix = |ch: u8| (ch as f32 * (1.0 - w) + 255.0 * w).round() as u8;
-            let i = (y * size + x) * 4;
-            rgba[i] = mix(disc.r());
-            rgba[i + 1] = mix(disc.g());
-            rgba[i + 2] = mix(disc.b());
-            rgba[i + 3] = (a * 255.0).round() as u8;
-        }
+    let s = size as u32;
+    let mut img = image::imageops::resize(&logo.to_rgba8(), s, s, image::imageops::FilterType::Triangle);
+    for px in img.pixels_mut() {
+        // The logo is orange on black, so its brightness is the wing coverage.
+        let [r, g, b, a] = px.0;
+        let w = u32::from(r.max(g).max(b));
+        let tint = |c: u8| (u32::from(c) * w / 255) as u8;
+        px.0 = [tint(wings.r()), tint(wings.g()), tint(wings.b()), a];
     }
-    rgba
+    img.into_raw()
 }
 
 // ---------------------------------------------------------------------------
