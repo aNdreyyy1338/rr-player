@@ -19,10 +19,11 @@ Measured with a release build during playback:
 | | Windows 11 | Linux (Ubuntu 26.04, KDE Plasma 6, Wayland) |
 |---|---|---|
 | RAM (private) | ~16 MB | ~24–29 MB |
-| CPU (decoding + audio) | ~1–1.5 % of one core, idle or minimized | ~5 % of one core, window open |
+| CPU (decoding + audio) | ~1–1.5 % of one core, idle or minimized | ~1 % of one core, window open |
 | Executable | ~6.4 MB, no runtime or DLLs needed | ~9.4 MB |
 
-On Linux, the resident size including shared libraries (RSS) was ~34–40 MB.
+On Linux, the resident size (RSS) was ~34–61 MB: it also counts shared libraries and the
+window's shared-memory buffers, so it grows with the window size.
 
 The UI does not use the GPU: on the test machine an empty OpenGL window alone took ~94 MB of
 RAM, just for the graphics driver. Instead, a small CPU rasterizer (`src/render.rs`) draws into
